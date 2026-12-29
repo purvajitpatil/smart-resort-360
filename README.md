@@ -6,6 +6,28 @@
 
 Built for a Smart India Hackathon problem statement on hospitality and guest experience.
 
+## Screenshots
+
+**Guest app**
+
+| Stay | Assistant | Requests | Preferences |
+|---|---|---|---|
+| ![Room, stay dates and what was prepared](screenshots/guest-home.png) | ![Assistant that turns a message into a request](screenshots/guest-assistant.png) | ![Requests with their deadlines](screenshots/guest-requests.png) | ![Learned preferences with confidence](screenshots/guest-preferences.png) |
+
+**Staff dashboard**
+
+![Staff dashboard](screenshots/staff-dashboard.png)
+
+| Request board | Escalations |
+|---|---|
+| ![Request board](screenshots/staff-requests.png) | ![Escalations](screenshots/staff-escalations.png) |
+
+| Revenue | Guest sentiment |
+|---|---|
+| ![Revenue](screenshots/staff-revenue.png) | ![Guest sentiment](screenshots/staff-sentiment.png) |
+
+Screens show the demo resort data that comes with the project.
+
 ## Highlights
 
 - **Request routing by type and time of day.** Between 23:00 and 06:00 everything goes to the duty desk, and a complaint that stops a guest sleeping gets a 15-minute deadline. The API can explain each routing decision.

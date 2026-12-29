@@ -136,7 +136,7 @@ export interface ChatMessage {
 
 export interface ChatReply {
   messages?: ChatMessage[]
-  reply?: ChatMessage
+  reply?: string
   message?: ChatMessage
   actions?: unknown[]
   [key: string]: unknown

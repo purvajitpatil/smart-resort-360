@@ -33,7 +33,8 @@ export default function Assistant() {
     setLoading(true)
     try {
       const data = await getConversation()
-      const msgs: ChatMessage[] = data.messages ?? []
+      /* The API sends roles in upper case */
+      const msgs = (data.messages ?? []).map((m) => ({ ...m, role: m.role.toLowerCase() }))
       setMessages(msgs)
     } catch {
       /* First visit — no conversation yet, that's fine. */
@@ -79,17 +80,11 @@ export default function Assistant() {
 
     try {
       const reply = await sendMessage(content)
-      /* Replace optimistic + append assistant reply */
-      const aiMsg: ChatMessage =
-        reply.reply ??
-        reply.message ??
-        (reply.messages ? reply.messages[reply.messages.length - 1] : null) ?? {
-          id: `ai-${Date.now()}`,
-          role: 'assistant',
-          content: 'Got it — I have sent that request to the team.',
-          created_at: new Date().toISOString(),
-        }
-      setMessages((prev) => [...prev.filter((m) => m.id !== tempId), aiMsg])
+      /* Keep the guest's bubble and add the assistant's reply below it */
+      if (reply.message) {
+        const aiMsg: ChatMessage = { ...reply.message, role: 'assistant' }
+        setMessages((prev) => [...prev, aiMsg])
+      }
     } catch {
       const errMsg: ChatMessage = {
         id: `err-${Date.now()}`,
@@ -97,7 +92,7 @@ export default function Assistant() {
         content: 'Something went wrong reaching the backend. Check that the API is on port 8000.',
         created_at: new Date().toISOString(),
       }
-      setMessages((prev) => [...prev.filter((m) => m.id !== tempId), errMsg])
+      setMessages((prev) => [...prev, errMsg])
     } finally {
       setBusy(false)
     }
@@ -123,7 +118,7 @@ export default function Assistant() {
               Live
             </span>
           </div>
-          <span className="t-data text-[var(--color-ink-dim)]">Powered by Claude</span>
+          <span className="t-data text-[var(--color-ink-dim)]">Resort concierge</span>
         </div>
         <button
           type="button"
