@@ -15,9 +15,9 @@ All responses:
 ## Authentication
 
 ### `POST /auth/register`
-Body: `{ "email", "password" (>=8), "full_name", "role": "GUEST"|"STAFF"|"MANAGER"|"ADMIN" }`
+Body: `{ "email", "password" (>=8), "full_name" }`. Creates a guest account.
 → `200` `data` = `{ access_token, refresh_token, token_type, expires_in, user }`
-Errors: `409 EMAIL_EXISTS`, `422 VALIDATION_ERROR` / `INVALID_ROLE`
+Errors: `403 ROLE_NOT_ALLOWED` (any role other than guest), `409 EMAIL_EXISTS`, `422 VALIDATION_ERROR`
 
 ### `POST /auth/login`
 Body: `{ "email", "password" }` → `200` same token payload
@@ -226,7 +226,8 @@ Errors: `403 FORBIDDEN`, `404 GUEST_NOT_FOUND`.
 | Code                  | Status | Meaning                                   |
 | --------------------- | ------ | ----------------------------------------- |
 | `VALIDATION_ERROR`    | 422    | request payload invalid                   |
-| `INVALID_ROLE`        | 422    | unknown user role                         |
+| `ROLE_NOT_ALLOWED`    | 403    | sign-up is for guests only                |
+| `CHANGED_MEANWHILE`   | 409    | someone else updated the request first    |
 | `EMAIL_EXISTS`        | 409    | email already registered                  |
 | `INVALID_CREDENTIALS` | 401    | bad email/password                        |
 | `INVALID_REFRESH_TOKEN`| 401   | token not a usable refresh token          |

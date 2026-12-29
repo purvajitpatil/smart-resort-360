@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.middleware import rate_limiter
+from tests._support import set_role
 
 REGISTER_URL = "/api/v1/auth/register"
 LOGIN_URL = "/api/v1/auth/login"
@@ -25,9 +26,11 @@ def _register(
     role: str = "GUEST",
 ) -> dict:
     resp = client.post(
-        REGISTER_URL, json={"email": email, "password": password, "full_name": name, "role": role}
+        REGISTER_URL, json={"email": email, "password": password, "full_name": name}
     )
     assert resp.status_code == 200
+    if role != "GUEST":
+        set_role(client, email, role)
     return resp.json()["data"]
 
 

@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import Base, CreatedAtMixin
+from .base import Base, CreatedAtMixin, UtcDateTime
 
 
 class InboxNotification(CreatedAtMixin, Base):
@@ -24,5 +24,5 @@ class InboxNotification(CreatedAtMixin, Base):
     channel: Mapped[str] = mapped_column(String(16), default="whatsapp", nullable=False)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
-    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

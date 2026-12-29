@@ -1,5 +1,7 @@
 # Smart Resort 360
 
+[![CI](https://github.com/purvajitpatil/smart-resort-360/actions/workflows/ci.yml/badge.svg)](https://github.com/purvajitpatil/smart-resort-360/actions/workflows/ci.yml)
+
 **Resort operations platform with separate guest and staff web apps on one FastAPI backend.** Guests ask for things in chat; the backend decides the department, priority and deadline, escalates what is late, and remembers what each guest likes.
 
 `Python` `FastAPI` `SQLAlchemy` `React 19` `TypeScript` `Tailwind CSS` `Docker`
@@ -30,11 +32,12 @@ Screens show the demo resort data that comes with the project.
 
 ## Highlights
 
-- **Request routing by type and time of day.** Between 23:00 and 06:00 everything goes to the duty desk, and a complaint that stops a guest sleeping gets a 15-minute deadline. The API can explain each routing decision.
+- **Request routing by type and time of day.** Between 23:00 and 06:00 hotel time everything goes to the duty desk, and a complaint that stops a guest sleeping gets a 15-minute deadline. The API can explain each routing decision.
 - **Escalation ladder.** Overdue requests move from department to supervisor, duty manager and general manager, on a shorter ladder at night.
-- **Guest memory.** Preferences are learned from repeated requests with confidence `1 - 0.55^n`, capped at 0.95. Guests can see, correct and delete them, one by one or all at once.
+- **Guest memory.** Preferences are learned from repeated requests, with a [confidence](#how-sure-is-a-learned-preference) that grows each time. Guests can see, correct and delete them, one by one or all at once.
 - **Explainable recommendations.** Places are ranked on six weighted factors (interest, popularity, rating, value, weather, local discovery), and the reasons are stored with each result.
-- **62 API endpoints and 99 passing backend tests.**
+- **Safe when many people act at once.** Two staff members cannot complete the same request twice, stock counts every completion, and simultaneous requests all get their own number.
+- **63 API endpoints and 117 backend tests**, run in CI on SQLite and on PostgreSQL with at least 80% line coverage.
 
 ## How it works
 
@@ -50,6 +53,36 @@ flowchart LR
 ```
 
 The concierge is rule-based by default: it matches the message to an intent and runs a real tool, such as creating a request or planning a trip. With an OpenAI-compatible key it uses a language model to phrase the reply from the same tool results, and falls back to the rules if that fails.
+
+### How sure is a learned preference?
+
+`confidence = 1 - 0.55^n`, where *n* is the number of matching requests, with a maximum of 0.95.
+
+| Matching requests | 1 | 2 | 3 | 4 | 5 or more |
+|---|---|---|---|---|---|
+| Confidence | 0.45 | 0.70 | 0.83 | 0.91 | 0.95 |
+
+Each further request removes 45% of the remaining doubt. One request can be chance, so it is shown to staff as a suggestion. From 0.65, that is from two requests, it becomes a preparation step. The value 0.55 was chosen by hand for that behaviour and is not fitted to guest data. A preference that the guest states directly starts at 0.75, and a guess from similar guests never exceeds 0.34, so it cannot outrank something observed.
+
+### Data model
+
+The main tables; [all of them are listed here](docs/DATABASE.md).
+
+```mermaid
+erDiagram
+  users ||--o| guest_profiles : "is a guest"
+  users ||--o| staff : "is staff"
+  hotels ||--o{ rooms : has
+  guest_profiles ||--o{ stays : has
+  rooms ||--o{ stays : hosts
+  stays ||--o{ service_requests : raises
+  staff ||--o{ service_requests : "is assigned"
+  service_requests ||--|{ request_status_history : records
+  guest_profiles ||--o{ guest_memories : "is remembered by"
+  guest_profiles ||--o{ itineraries : plans
+```
+
+### Staff pages
 
 | Staff page | What it does |
 |---|---|
@@ -90,8 +123,13 @@ The database is created and filled with sample data on the first start. Demo acc
 ## Tests
 
 ```bash
-cd backend && pip install pytest && python -m pytest -q
+cd backend && python -m pytest -q
+
+# the same tests on PostgreSQL; the database is emptied
+TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost:5432/scratch python -m pytest -q
 ```
+
+`tests/test_concurrency.py` starts up to ten requests at the same moment, each on its own database connection.
 
 ## Project structure
 
@@ -99,7 +137,7 @@ cd backend && pip install pytest && python -m pytest -q
 backend/app/api          endpoints
 backend/app/services     routing, memory, recommendations, planner, pricing, ...
 backend/app/models       SQLAlchemy models
-backend/tests            99 tests
+backend/tests            117 tests
 apps/guest-web           guest app
 apps/staff-dashboard     staff app
 data/pois                places in Jaipur used by the planner
@@ -111,6 +149,7 @@ docs                     API, architecture, database, setup
 - Sample data covers one fictional hotel in Jaipur. Weather comes from seeded events.
 - Payments and WhatsApp messages are not connected to real services.
 - "Predictive maintenance", pricing and rota planning are transparent rules, not trained models.
-- The Docker Compose stack has not been tested end to end.
+- The Docker Compose stack has not been tested end to end; the API itself is tested on PostgreSQL 16.
+- The web apps have no tests; CI checks their types and builds them.
 
 More: [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md) · [Setup](docs/SETUP.md)

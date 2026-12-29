@@ -16,6 +16,7 @@ from typing import Iterable
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.utils import clock
 from app.models.hotel import Hotel, Room, Stay
 
 
@@ -282,7 +283,7 @@ def rate_calendar(
     if not base_rates:
         return []
 
-    today = date.today()
+    today = clock.today()
     out: list[dict] = []
     for offset in range(days):
         d = today + timedelta(days=offset)
@@ -316,7 +317,7 @@ def rate_calendar(
 
 def pricing_insight(db: Session, hotel: Hotel) -> dict:
     """Top-line summary for the daily brief."""
-    today = date.today()
+    today = clock.today()
     cal = rate_calendar(db, hotel, days=7)
     if not cal:
         return {

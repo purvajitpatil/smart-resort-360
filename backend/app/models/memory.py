@@ -16,10 +16,10 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, UtcDateTime
 from .guest import GuestProfile
 
 
@@ -75,11 +75,11 @@ class GuestMemory(TimestampMixin, Base):
     stays_seen: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     last_stay_id: Mapped[int | None] = mapped_column(ForeignKey("stays.id"), nullable=True)
 
-    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    first_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
     # Set when we proactively acted on this memory, so we never double-act.
-    last_applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_applied_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
     guest: Mapped[GuestProfile] = relationship()
 

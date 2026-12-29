@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, UtcDateTime
 
 
 class Notification(TimestampMixin, Base):
@@ -20,7 +20,7 @@ class Notification(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
 
 
 class Payment(TimestampMixin, Base):
@@ -34,7 +34,7 @@ class Payment(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)
     method: Mapped[str] = mapped_column(String(20), default="CARD", nullable=False)
     reference: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
 
 class Feedback(TimestampMixin, Base):

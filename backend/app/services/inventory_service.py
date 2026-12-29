@@ -10,6 +10,9 @@ Keyword mapping is explicit and testable (no freeform NLP to defend).
 
 from __future__ import annotations
 
+import re
+
+from sqlalchemy import case
 from sqlalchemy.orm import Session
 
 from app.models.inventory import InventoryItem
@@ -37,7 +40,7 @@ def consume_on_complete(db: Session, req: ServiceRequest) -> None:
     """Deduct inventory for a completed request and flag low stock."""
     text = f"{req.title} {req.description or ''}".lower()
     for keyword, (item_substr, amount) in CONSUMPTION_MAP.items():
-        if keyword in text:
+        if re.search(rf"\b{keyword}s?\b", text):  # whole words: "steam" is not tea
             item = (
                 db.query(InventoryItem)
                 .filter(
@@ -47,8 +50,9 @@ def consume_on_complete(db: Session, req: ServiceRequest) -> None:
                 .first()
             )
             if item:
-                item.quantity = max(0.0, item.quantity - amount)
-                db.add(item)
+                # Computed in the database, so that two completions at once both count
+                left = InventoryItem.quantity - amount
+                item.quantity = case((left > 0, left), else_=0.0)
 
 
 def list_items(db: Session, hotel_id: int) -> list[dict]:

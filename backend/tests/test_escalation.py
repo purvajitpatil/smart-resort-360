@@ -7,21 +7,23 @@ happens when a guest complains about noise at 2 AM.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from app.models.requests import RequestPriority, RequestStatus, ServiceRequest
 from app.services import escalation_service as esc
 from tests._support import make_world, register
 
-TWO_AM = datetime(2026, 5, 12, 2, 0, tzinfo=UTC)
-TWO_PM = datetime(2026, 5, 12, 14, 0, tzinfo=UTC)
+JAIPUR = ZoneInfo("Asia/Kolkata")
+TWO_AM = datetime(2026, 5, 12, 2, 0, tzinfo=JAIPUR)
+TWO_PM = datetime(2026, 5, 12, 14, 0, tzinfo=JAIPUR)
 
 
 def test_night_window_boundaries():
-    assert esc.is_night(datetime(2026, 5, 12, 23, 0, tzinfo=UTC))
-    assert esc.is_night(datetime(2026, 5, 12, 3, 30, tzinfo=UTC))
-    assert esc.is_night(datetime(2026, 5, 12, 5, 59, tzinfo=UTC))
-    assert not esc.is_night(datetime(2026, 5, 12, 6, 0, tzinfo=UTC))
-    assert not esc.is_night(datetime(2026, 5, 12, 22, 59, tzinfo=UTC))
+    assert esc.is_night(datetime(2026, 5, 12, 23, 0, tzinfo=JAIPUR))
+    assert esc.is_night(datetime(2026, 5, 12, 3, 30, tzinfo=JAIPUR))
+    assert esc.is_night(datetime(2026, 5, 12, 5, 59, tzinfo=JAIPUR))
+    assert not esc.is_night(datetime(2026, 5, 12, 6, 0, tzinfo=JAIPUR))
+    assert not esc.is_night(datetime(2026, 5, 12, 22, 59, tzinfo=JAIPUR))
 
 
 def test_noise_at_2am_is_high_priority_and_routed_to_duty_manager():
@@ -67,7 +69,7 @@ def test_sla_scales_with_priority_and_category():
 
 
 def test_status_moves_from_on_track_to_breached():
-    created = datetime(2026, 5, 12, 14, 0, tzinfo=UTC)
+    created = datetime(2026, 5, 12, 14, 0, tzinfo=JAIPUR)
     req = ServiceRequest(
         code="SR-TEST-1",
         guest_id=1,
@@ -92,7 +94,7 @@ def test_status_moves_from_on_track_to_breached():
 
 
 def test_closed_requests_never_report_a_breach():
-    created = datetime(2026, 5, 12, 14, 0, tzinfo=UTC)
+    created = datetime(2026, 5, 12, 14, 0, tzinfo=JAIPUR)
     req = ServiceRequest(
         code="SR-TEST-2",
         guest_id=1,
@@ -108,7 +110,7 @@ def test_closed_requests_never_report_a_breach():
 
 
 def test_tier_climbs_with_elapsed_time():
-    created = datetime(2026, 5, 12, 14, 0, tzinfo=UTC)
+    created = datetime(2026, 5, 12, 14, 0, tzinfo=JAIPUR)
     req = ServiceRequest(
         code="SR-TEST-3",
         guest_id=1,
@@ -161,7 +163,7 @@ def test_routing_explainer_endpoint(client):
         json={
             "title": "Room is noisy",
             "category": "MAINTENANCE",
-            "at": "2026-05-12T02:00:00Z",
+            "at": "2026-05-12T02:00:00+05:30",
         },
     )
     assert res.status_code == 200, res.text

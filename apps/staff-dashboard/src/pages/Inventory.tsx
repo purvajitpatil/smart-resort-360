@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { getInventory, getInventoryAlerts, type InventoryAlert, type InventoryItem } from '../lib/api'
-import { AlertBanner, Chip, Icon, PageHeader, Skeleton } from '../components/ui'
+import { AlertBanner, Chip, PageHeader, Skeleton } from '../components/ui'
 
 type Row = InventoryAlert | InventoryItem
 

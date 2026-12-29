@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getPricingInsight, getRateCalendar, simulateRate, type PricingInsight, type RateDay, type RateSimResult } from '../lib/api'
-import { AlertBanner, Chip, Icon, inr, PageHeader, Skeleton } from '../components/ui'
+import { AlertBanner, Chip, inr, PageHeader, Skeleton } from '../components/ui'
 
 function factorLabel(pct: number): { tone: 'success' | 'warning' | 'danger' | 'neutral'; label: string } {
   if (pct > 15) return { tone: 'danger', label: `+${pct}%` }

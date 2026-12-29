@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .base import Base, CreatedAtMixin, TimestampMixin
+from .base import Base, CreatedAtMixin, TimestampMixin, UtcDateTime
 
 
 class POICategory(Base):
@@ -118,7 +118,7 @@ class WeatherEvent(CreatedAtMixin, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     city: Mapped[str] = mapped_column(String(80), index=True, nullable=False)
-    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
     condition: Mapped[str] = mapped_column(String(60), nullable=False)
     temp_c: Mapped[float] = mapped_column(Float, nullable=False)
     precip_mm: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)

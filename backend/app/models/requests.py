@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, TimestampMixin
+from .base import Base, TimestampMixin, UtcDateTime
 from .guest import GuestProfile
 from .hotel import Department, Room, Staff
 
@@ -55,7 +55,7 @@ class ServiceRequest(TimestampMixin, Base):
 
     ai_created: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sla_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
 
     guest: Mapped[GuestProfile] = relationship()
     room: Mapped[Room] = relationship()

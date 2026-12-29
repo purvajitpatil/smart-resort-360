@@ -13,7 +13,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Demo-only defaults (overridden by real values in production).
-_DEMO_JWT_SECRETS = {"", "demo-insecure-change-me", "changeme"}
+_MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     demo_guest_password: str = "DemoGuest!2026"
     demo_staff_password: str = "DemoStaff!2026"
     demo_manager_password: str = "DemoManager!2026"
+
+    # Decides what "night" and "today" mean, wherever the server runs.
+    hotel_timezone: str = "Asia/Kolkata"
 
     hotel_name: str = "Smart Resort 360 Grand Jaipur"
     demo_guest_email: str = "guest@smartresort360.demo"
@@ -72,8 +75,11 @@ class Settings(BaseSettings):
 
     def require_strong_secret(self) -> None:
         """Refuse to boot with a weak JWT secret outside demo mode."""
-        if not self.demo_mode and self.jwt_secret in _DEMO_JWT_SECRETS:
-            raise RuntimeError("JWT_SECRET must be set to a strong value when DEMO_MODE=false")
+        published = "demo-insecure" in self.jwt_secret  # the defaults in this file and in docker-compose.yml
+        if not self.demo_mode and (published or len(self.jwt_secret) < _MIN_SECRET_LENGTH):
+            raise RuntimeError(
+                f"JWT_SECRET must be a random value of at least {_MIN_SECRET_LENGTH} characters when DEMO_MODE=false"
+            )
 
 
 @lru_cache

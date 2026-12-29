@@ -21,17 +21,49 @@ Tables are auto-created and seeded on startup (idempotent).
 
 ### Key relationships
 
-```
-users 1─┐ (user_id)
-        ├── guest_profiles 1─1 guest_preferences
-        │         │ 1─n bookings 1─n stays
-        │         │ 1─n service_requests
-        └── staff (user_id)  n─1 departments  n─1 hotels  n─1 rooms
+The main tables:
 
-hotels 1─n rooms / departments / staff
-stays  1─n service_requests / payments / feedback
-pois   1─n itinerary_stops (n─1 itinerary_days n─1 itineraries)
+```mermaid
+erDiagram
+  users ||--o| guest_profiles : "is a guest"
+  users ||--o| staff : "is staff"
+  hotels ||--o{ rooms : has
+  hotels ||--o{ departments : has
+  hotels ||--o{ inventory_items : stocks
+  departments ||--o{ staff : employs
+  guest_profiles ||--o| guest_preferences : sets
+  guest_profiles ||--o{ bookings : makes
+  bookings ||--o{ stays : becomes
+  rooms ||--o{ stays : hosts
+  stays ||--o{ service_requests : raises
+  departments ||--o{ service_requests : handles
+  staff ||--o{ service_requests : "is assigned"
+  service_requests ||--|{ request_status_history : records
+  service_requests ||--o{ feedback : "is rated by"
+  guest_profiles ||--o{ guest_memories : "is remembered by"
+  guest_memories ||--o{ memory_applications : "was used in"
+  guest_profiles ||--o{ itineraries : plans
+  itineraries ||--|{ itinerary_days : has
+  itinerary_days ||--o{ itinerary_stops : has
+  pois ||--o{ itinerary_stops : "is visited in"
+
+  service_requests {
+    string code UK "SR-yymmdd-id"
+    string status "PENDING to COMPLETED"
+    string priority
+    int sla_minutes
+    int assigned_staff_id FK
+  }
+  guest_memories {
+    int guest_id "unique with hotel_id and key"
+    string key "such as amenity.pillows"
+    string kind "STATED, OBSERVED, INFERRED"
+    float confidence
+    int observations
+  }
 ```
+
+Times are stored in UTC. "Night" and "today" follow `HOTEL_TIMEZONE` (default `Asia/Kolkata`).
 
 Room `status` values: `CLEAN`, `OCCUPIED`, `DEPARTED`, `DIRTY`, `MAINTENANCE`.
 `rooms`: 40 seeded (floors 1–4, 10 rooms each; Deluxe / Family / Suite).

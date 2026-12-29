@@ -12,11 +12,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_staff
+from app.config import settings
 from app.database import get_db
 from app.models.auth import User
 from app.models.guest import GuestProfile
@@ -31,7 +33,7 @@ from app.services import (
     scheduling_service,
     sentiment_service,
 )
-from app.utils import responses
+from app.utils import clock, responses
 from app.utils.responses import ApiError
 
 router = APIRouter(tags=["memory"])
@@ -210,13 +212,13 @@ def explain_routing(payload: dict, _staff: Annotated[User, Depends(require_staff
         try:
             at = datetime.fromisoformat(raw.replace("Z", "+00:00"))
             if at.tzinfo is None:
-                at = at.replace(tzinfo=UTC)
+                at = at.replace(tzinfo=ZoneInfo(settings.hotel_timezone))
         except ValueError:
             # Accept a clock time like "02:00" or "23:30" and map it to today.
             # The frontend time input sends HH:MM; a full ISO date still works.
             try:
                 hours_raw, minutes_raw = raw.split(":")
-                at = datetime.now(UTC).replace(
+                at = clock.hotel_time().replace(
                     hour=int(hours_raw), minute=int(minutes_raw), second=0, microsecond=0
                 )
             except (ValueError, TypeError):

@@ -25,12 +25,20 @@ def register(client: TestClient, email: str, role: str = "GUEST", password: str 
             "email": email,
             "password": password,
             "full_name": "Test " + role,
-            "role": role.upper(),
         },
     )
     assert res.status_code == 200, res.text
+    if role != "GUEST":
+        set_role(client, email, role)
     token = res.json()["data"]["access_token"]
     return {"token": token, "headers": {"Authorization": f"Bearer {token}"}, "email": email}
+
+
+def set_role(client: TestClient, email: str, role: str) -> None:
+    """Sign-up is for guests only, so tests promote the account in the database."""
+    with _db(client) as db:
+        db.query(User).filter(User.email == email).one().role = role
+        db.commit()
 
 
 def make_world(client: TestClient, guest: dict, staff: dict | None = None) -> dict:

@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { getOccupancyForecast, getRevenue, getStaffLoad, type ForecastDay, type RevenueReport, type StaffLoad } from '../lib/api'
-import { AlertBanner, Chip, Icon, inr, PageHeader, Skeleton } from '../components/ui'
+import { AlertBanner, Chip, inr, PageHeader, Skeleton } from '../components/ui'
 
 export default function Revenue() {
   const [rev, setRev]       = useState<RevenueReport | null>(null)

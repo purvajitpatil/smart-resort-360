@@ -51,7 +51,8 @@ Full list in `backend/.env.example`. Key ones:
 | ------------------------ | ------- | ------------------------------------------ |
 | `DEMO_MODE`              | true    | seed data + curated fallbacks              |
 | `DATABASE_URL`           | sqlite  | SQLite or Postgres DSN                     |
-| `JWT_SECRET`             | demo    | required strong outside demo mode          |
+| `JWT_SECRET`             | demo    | outside demo mode: random, 32 characters or more |
+| `HOTEL_TIMEZONE`         | Asia/Kolkata | decides what "night" and "today" mean |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` / `REFRESH_TOKEN_EXPIRE_DAYS` | 15 / 7 | token lifetimes |
 | `DEMO_GUEST_PASSWORD` / `DEMO_STAFF_PASSWORD` / `DEMO_MANAGER_PASSWORD` | demo | seed account passwords |
 | `CORS_ORIGINS`           | 5173/5174 | allowed web origins                        |

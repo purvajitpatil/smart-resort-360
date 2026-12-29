@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.models.hotel import Department, Staff
 from app.models.requests import RequestPriority, RequestStatus, ServiceRequest
+from app.utils import clock
 
 log = logging.getLogger("smartresort360.escalation")
 
@@ -38,7 +39,8 @@ NIGHT_END = time(6, 0)
 
 
 def is_night(at: datetime | None = None) -> bool:
-    current = (at or datetime.now(UTC)).time()
+    """Night at the hotel, not at the server."""
+    current = clock.hotel_time(at).time()
     return current >= NIGHT_START or current < NIGHT_END
 
 

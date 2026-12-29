@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import secrets
+from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.auth import User
@@ -25,6 +26,7 @@ from app.schemas.requests import (
     RequestOut,
 )
 from app.services import escalation_service, inventory_service, memory_service, notifications_service
+from app.utils import clock
 from app.utils.responses import ApiError
 
 _TERMINAL = {
@@ -64,8 +66,6 @@ def create(db: Session, profile: GuestProfile, payload: RequestCreateIn) -> Requ
     if stay is None:
         raise ApiError(400, "NO_ACTIVE_STAY", "You must have an active stay to place a service request.")
 
-    code = _next_code(db)
-
     # Time-aware routing. The guest picks a priority; the router can only raise
     # it, never lower it, so an explicit "this is urgent" is always respected.
     plan = escalation_service.classify(payload.title, payload.description, payload.category)
@@ -83,7 +83,7 @@ def create(db: Session, profile: GuestProfile, payload: RequestCreateIn) -> Requ
     )
 
     req = ServiceRequest(
-        code=code,
+        code=secrets.token_hex(10),  # replaced below, once the row has its number
         hotel_id=stay.hotel_id,
         guest_id=profile.id,
         room_id=stay.room_id,
@@ -99,6 +99,8 @@ def create(db: Session, profile: GuestProfile, payload: RequestCreateIn) -> Requ
     )
     db.add(req)
     db.flush()
+    # The id is unique even when many requests arrive at once; a count of the rows is not
+    req.code = f"SR-{clock.hotel_time():%y%m%d}-{req.id:03d}"
     db.add(
         RequestStatusHistory(
             request_id=req.id,
@@ -170,23 +172,6 @@ def _default_department(db: Session, category: str) -> int | None:
     return None
 
 
-def _next_code(db: Session) -> str:
-    today = datetime.now().strftime("%y%m%d")
-    count = int(
-        db.execute(
-            select(func.count(ServiceRequest.id)).where(ServiceRequest.code.like(f"SR-{today}-%"))
-        ).scalar_one()
-    )
-    for n in range(count + 1, count + 10_000):
-        candidate = f"SR-{today}-{n:03d}"
-        exists = (
-            db.execute(select(ServiceRequest.id).where(ServiceRequest.code == candidate)).first() is not None
-        )
-        if not exists:
-            return candidate
-    raise ApiError(500, "INTERNAL_ERROR", "Could not allocate a request code.")
-
-
 def list_for_guest(db: Session, profile: GuestProfile) -> RequestListOut:
     items = (
         db.query(ServiceRequest)
@@ -211,14 +196,9 @@ def cancel_for_guest(db: Session, profile: GuestProfile, code: str) -> RequestOu
     req = _get_by_code(db, code)
     if req.guest_id != profile.id:
         raise ApiError(403, "FORBIDDEN", "This request does not belong to you.")
-    return _transition(
-        db,
-        req,
-        profile.user_id,
-        RequestStatus.CANCELLED,
-        note="Cancelled by guest",
-        forced=True,
-    )
+    if req.status in _TERMINAL:
+        raise ApiError(409, "INVALID_TRANSITION", f"Cannot cancel a {req.status} request.")
+    return _transition(db, req, profile.user_id, RequestStatus.CANCELLED, note="Cancelled by guest")
 
 
 def list_for_staff(
@@ -279,19 +259,24 @@ def assign(db: Session, staff_user: User, code: str, note: str | None = None) ->
     if status not in _ALLOWED or "assign" not in _ALLOWED[status]:
         raise ApiError(409, "INVALID_TRANSITION", f"Cannot assign a {status} request.")
     old = req.status
-    req.status = RequestStatus.ASSIGNED.value
-    req.assigned_staff_id = staff.id
-    req.department_id = staff.department_id
+    _change(
+        db,
+        req,
+        status=RequestStatus.ASSIGNED.value,
+        assigned_staff_id=staff.id,
+        department_id=staff.department_id,
+    )
     db.add(
         RequestStatusHistory(
             request_id=req.id,
             from_status=old,
-            to_status=req.status,
+            to_status=RequestStatus.ASSIGNED.value,
             actor_user_id=staff_user.id,
             note=note or "Accepted by staff",
         )
     )
     db.commit()
+    db.refresh(req)
     _notify(
         db,
         req,
@@ -330,32 +315,46 @@ def _notify(db: Session, req: ServiceRequest, title: str, body: str) -> None:
             pass
 
 
+def _change(db: Session, req: ServiceRequest, **values) -> None:
+    """Update the request only if it is still as we read it, so that of two people acting at once, one wins."""
+    done = db.execute(
+        update(ServiceRequest)
+        .where(
+            ServiceRequest.id == req.id,
+            ServiceRequest.status == req.status,
+            ServiceRequest.assigned_staff_id.is_not_distinct_from(req.assigned_staff_id),
+        )
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+    if done.rowcount == 0:
+        db.rollback()
+        raise ApiError(409, "CHANGED_MEANWHILE", "Someone else has just updated this request. Reload and try again.")
+
+
 def _transition(
     db: Session,
     req: ServiceRequest,
     actor_user_id: int,
     to_status: RequestStatus,
     note: str | None,
-    forced: bool = False,
 ) -> RequestOut:
-    if not forced and req.status in _TERMINAL:
-        raise ApiError(409, "INVALID_TRANSITION", f"Cannot change a {req.status} request.")
     old = req.status
-    req.status = to_status.value
-    if to_status in (RequestStatus.COMPLETED, RequestStatus.CANCELLED):
-        req.resolved_at = datetime.now()
+    closed = to_status in (RequestStatus.COMPLETED, RequestStatus.CANCELLED)
+    _change(db, req, status=to_status.value, **({"resolved_at": clock.utc_now()} if closed else {}))
     if to_status == RequestStatus.COMPLETED:
         inventory_service.consume_on_complete(db, req)
     db.add(
         RequestStatusHistory(
             request_id=req.id,
             from_status=old,
-            to_status=req.status,
+            to_status=to_status.value,
             actor_user_id=actor_user_id,
             note=note,
         )
     )
     db.commit()
+    db.refresh(req)
     _notify(
         db,
         req,
@@ -376,7 +375,7 @@ def queue_stats(db: Session) -> QueueStatsOut:
         .group_by(ServiceRequest.priority)
     )
     by_priority = {priority: int(count) for priority, count in rows}
-    now = datetime.now()
+    now = clock.utc_now()
     open_items = (
         db.execute(select(ServiceRequest).where(ServiceRequest.status.notin_(_TERMINAL))).scalars().all()
     )
@@ -394,7 +393,7 @@ def queue_stats(db: Session) -> QueueStatsOut:
 
 
 def to_out(req: ServiceRequest, rating: int | None = None) -> RequestOut:
-    now = datetime.now()
+    now = clock.utc_now()
     deadline = None
     overdue = False
     if req.sla_minutes and req.created_at:

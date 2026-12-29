@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.utils import clock
 from app.models.guest import GuestProfile
 from app.models.hotel import Booking, Hotel, Room, Stay
 from app.models.requests import RequestStatus, ServiceRequest
@@ -34,7 +35,7 @@ def current_stay_out(db: Session, profile: GuestProfile) -> StayOut:
     if stay is None:
         raise ApiError(404, "NO_ACTIVE_STAY", "You do not have an active stay at this hotel.")
     hotel = db.query(Hotel).filter(Hotel.id == stay.room.hotel_id).first() if stay.room else None
-    today = datetime.now().date()
+    today = clock.today()
     return StayOut(
         id=stay.id,
         check_in=stay.check_in,
@@ -57,7 +58,7 @@ def overview(db: Session, hotel: Hotel) -> HotelOverviewOut:
     occupied = rooms_by_status.get("OCCUPIED", 0)
     occupancy_pct = round(occupied / total_rooms * 100, 1) if total_rooms else 0.0
 
-    today = date.today()
+    today = clock.today()
     active_stays = db.execute(select(func.count(Stay.id)).where(Stay.status == "ACTIVE")).scalar_one()
     arrivals_today = db.execute(select(func.count(Stay.id)).where(Stay.check_in == today)).scalar_one()
     departures_today = db.execute(select(func.count(Stay.id)).where(Stay.check_out == today)).scalar_one()
@@ -66,7 +67,7 @@ def overview(db: Session, hotel: Hotel) -> HotelOverviewOut:
         select(func.count(ServiceRequest.id)).where(ServiceRequest.status.notin_(_TERMINAL))
     ).scalar_one()
     overdue = 0
-    now = datetime.now()
+    now = clock.utc_now()
     open = db.execute(select(ServiceRequest).where(ServiceRequest.status.notin_(_TERMINAL))).scalars().all()
     for req in open:
         if req.sla_minutes and req.created_at and now > req.created_at + timedelta(minutes=req.sla_minutes):
@@ -99,7 +100,7 @@ def revenue_insight(db: Session, hotel: Hotel) -> dict:
     Deliberately computed from data we already hold (room rates + stays) so it
     is explainable and needs no external pricing feed for the demo.
     """
-    today = date.today()
+    today = clock.today()
     total_rooms = int(db.execute(select(func.count(Room.id)).where(Room.hotel_id == hotel.id)).scalar_one())
     occupied_rooms = int(
         db.execute(

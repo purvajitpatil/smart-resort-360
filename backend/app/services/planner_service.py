@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.utils import clock
 from app.models.guest import GuestProfile
 from app.models.hotel import Hotel
 from app.models.travel import (
@@ -253,7 +254,7 @@ def _live_score_for(db: Session, ctx: _PlanCtx, poi_id: int) -> float:
 def create(db: Session, profile: GuestProfile, hotel: Hotel, payload: ItineraryCreateIn) -> ItineraryOut:
     if not (1 <= payload.days <= 7):
         raise ApiError(422, "INVALID_DAY_RANGE", "Plan between 1 and 7 days.")
-    today = date.today()
+    today = clock.today()
     start = max(_parse_date(payload.start_date), today)
     start_min = _to_min(payload.start_time)
     end_min = _to_min(payload.end_time)
@@ -431,6 +432,7 @@ def remove(db: Session, itinerary_id: int) -> None:
         db.query(ItineraryStop).filter(ItineraryStop.day_id == day.id).delete()
         db.delete(day)
     db.query(DisruptionEvent).filter(DisruptionEvent.itinerary_id == itinerary.id).delete()
+    db.flush()  # the days must be gone first, PostgreSQL checks the reference
     db.delete(itinerary)
     db.commit()
 

@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { getCoverageGaps, getOccupancyForecast, getScheduleInsight, getScheduleRoster, type CoverageGap, type ForecastDay, type ScheduleInsight, type ScheduleRoster } from '../lib/api'
-import { AlertBanner, Chip, Icon, PageHeader, Skeleton } from '../components/ui'
+import { AlertBanner, Chip, PageHeader, Skeleton } from '../components/ui'
 
 const SHIFT_ORDER = ['Morning', 'Evening', 'Night']
 

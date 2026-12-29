@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listRooms, type Room } from '../lib/api'
-import { Chip, Icon, PageHeader, Skeleton, type Tone } from '../components/ui'
+import { Chip, PageHeader, Skeleton, type Tone } from '../components/ui'
 
 const STATUS_TONE: Record<string, Tone> = {
   CLEAN: 'success', OCCUPIED: 'brand', DIRTY: 'warning', MAINTENANCE: 'danger',

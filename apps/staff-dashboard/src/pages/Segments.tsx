@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { getGuestSegment, getSegmentOffer, getSegmentOverview, type GuestSegment, type SegmentOffer, type SegmentOverview } from '../lib/api'
-import { AlertBanner, Chip, Icon, PageHeader, Skeleton } from '../components/ui'
+import { AlertBanner, Chip, PageHeader, Skeleton } from '../components/ui'
 
 export default function Segments() {
   const [segs, setSegs] = useState<SegmentOverview[]>([])

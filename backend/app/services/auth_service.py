@@ -20,14 +20,10 @@ def _token_out(db: Session, user: User) -> TokenOut:
     )
 
 
-def register(db: Session, email: str, password: str, full_name: str, role: str) -> TokenOut:
+def create_user(db: Session, email: str, password: str, full_name: str, role: str) -> User:
     email = email.strip().lower()
     if UserRepo(db).get_by_email(email) is not None:
         raise ApiError(409, "EMAIL_EXISTS", "An account with this email already exists.")
-
-    role = role.upper()
-    if role not in {r.value for r in UserRole}:
-        raise ApiError(422, "INVALID_ROLE", f"Role must be one of {[r.value for r in UserRole]}.")
 
     user = UserRepo(db).create(
         email=email,
@@ -37,7 +33,14 @@ def register(db: Session, email: str, password: str, full_name: str, role: str) 
         is_active=True,
     )
     db.commit()
-    return _token_out(db, user)
+    return user
+
+
+def register(db: Session, email: str, password: str, full_name: str, role: str) -> TokenOut:
+    """Open sign-up, for guests only. An administrator creates the other accounts."""
+    if role != UserRole.GUEST.value:
+        raise ApiError(403, "ROLE_NOT_ALLOWED", "Only guests can sign up. Ask an administrator for a staff account.")
+    return _token_out(db, create_user(db, email, password, full_name, role))
 
 
 def login(db: Session, email: str, password: str) -> TokenOut:

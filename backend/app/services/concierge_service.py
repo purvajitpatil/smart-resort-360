@@ -16,6 +16,7 @@ from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.utils import clock
 from app.config import settings
 from app.models.auth import User
 from app.models.chat import ChatMessage, ChatSession
@@ -130,8 +131,8 @@ def _day_count(text: str) -> int:
 
 def _start_date(lower: str) -> date:
     if "tomorrow" in lower:
-        return date.today() + timedelta(days=1)
-    return date.today()
+        return clock.today() + timedelta(days=1)
+    return clock.today()
 
 
 def _guest_hotel(db: Session, profile: GuestProfile) -> Hotel | None:

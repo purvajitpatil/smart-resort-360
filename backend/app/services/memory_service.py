@@ -34,12 +34,14 @@ from collections import Counter
 from datetime import UTC, datetime, time
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.guest import GuestPreferences, GuestProfile
 from app.models.hotel import Stay
 from app.models.memory import GuestMemory, MemoryApplication, MemoryKind, MemoryStatus
 from app.models.requests import ServiceRequest
+from app.utils import clock
 from app.utils.responses import ApiError
 
 log = logging.getLogger("smartresort360.memory")
@@ -144,8 +146,7 @@ def _match_signals(req: ServiceRequest) -> list[dict]:
         hits.append(sig)
 
     # Time-of-day signal: a food request placed between 22:00 and 05:00.
-    created = req.created_at or _now()
-    hour = created.hour
+    hour = clock.hotel_time(req.created_at).hour
     if category == "FOOD" and (hour >= 22 or hour < 5):
         late = next(s for s in _SIGNALS if s["key"] == "food.latenight")
         if late not in hits:
@@ -160,6 +161,15 @@ def observe_request(db: Session, req: ServiceRequest) -> list[GuestMemory]:
     Returns the memories that were created or reinforced, so callers can show
     "we noticed that" feedback without a second query.
     """
+    try:
+        return _observe(db, req)
+    except IntegrityError:
+        # Another request of this guest created the same memory a moment ago: reinforce that one
+        db.rollback()
+        return _observe(db, req)
+
+
+def _observe(db: Session, req: ServiceRequest) -> list[GuestMemory]:
     touched: list[GuestMemory] = []
     for sig in _match_signals(req):
         mem = _upsert(
@@ -204,6 +214,9 @@ def _upsert(
             GuestMemory.hotel_id == hotel_id,
             GuestMemory.key == key,
         )
+        # Two requests at the same moment must both count
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
 
     now = _now()
@@ -754,5 +767,5 @@ def active_stay(db: Session, profile: GuestProfile) -> Stay | None:
 
 def quiet_hours(now: datetime | None = None) -> bool:
     """23:00–06:00 local. Used by routing and by tone selection in chat."""
-    current = (now or _now()).time()
+    current = clock.hotel_time(now).time()
     return current >= time(23, 0) or current < time(6, 0)

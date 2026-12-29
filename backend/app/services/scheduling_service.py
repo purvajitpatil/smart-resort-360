@@ -13,6 +13,7 @@ from typing import Iterable
 
 from sqlalchemy.orm import Session
 
+from app.utils import clock
 from app.models.hotel import Department, Room, Staff, Stay
 
 # --- Constants ----------------------------------------------------------------
@@ -95,7 +96,7 @@ def _historical_avg_for_dow(db: Session, hotel_id: int, dow: int, total_rooms: i
     """Average occupancy on this day-of-week across the last 30 days of stays."""
     if total_rooms == 0:
         return None
-    cutoff = date.today() - timedelta(days=30)
+    cutoff = clock.today() - timedelta(days=30)
     rows: list[tuple[date, date]] = (
         db.query(Stay.check_in, Stay.check_out)
         .filter(Stay.hotel_id == hotel_id, Stay.check_in >= cutoff)
@@ -139,7 +140,7 @@ def weekly_roster(db: Session, hotel_id: int, start: date | None = None) -> dict
     column and an AI-suggested headcount.
     """
     if start is None:
-        start = date.today()
+        start = clock.today()
     end = start + timedelta(days=6)
 
     departments = db.query(Department).filter(Department.hotel_id == hotel_id).all()
@@ -197,7 +198,7 @@ def weekly_roster(db: Session, hotel_id: int, start: date | None = None) -> dict
         days_out.append({
             "date": d.isoformat(),
             "day_of_week": d.strftime("%A"),
-            "is_today": d == date.today(),
+            "is_today": d == clock.today(),
             "is_weekend": d.weekday() >= 5,
             "occupancy_pct": occ_pct,
             "departments": dept_rows,
@@ -244,7 +245,7 @@ def _recommendation(department: str, shift: dict, occ_pct: float) -> str:
 def occupancy_forecast(db: Session, hotel_id: int, days: int = 7, start: date | None = None) -> list[dict]:
     """Return per-day occupancy projection with staffing recommendations."""
     if start is None:
-        start = date.today()
+        start = clock.today()
     out: list[dict] = []
     for i in range(days):
         d = start + timedelta(days=i)
